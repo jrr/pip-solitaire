@@ -13,6 +13,10 @@ let draw = (~tilt=false, ~box=?, piles: array<Game.pile>) =>
 let cq = BoardPreview.cq
 let styleOf = el => el->attrOr("style")
 
+// jsdom writes a number in a CSS property back at six significant digits. A custom
+// property comes back as it was written, so those compare exactly.
+let sixDigits = n => n->Float.toPrecision(~digits=6)->Float.parseFloat->Float.toString
+
 describe("BoardPreview", () => {
   test("is one image for a reader, with the table's markup hidden under it", () => {
     let still = draw(Game.freecell.piles)
@@ -67,7 +71,7 @@ describe("BoardPreview", () => {
     // The gap between the rows goes with them, where the table leaves it to the
     // stylesheet at a stage's unscaled sixteen pixels: a still is a scaled picture of a
     // board, the space between its rows included.
-    expect(style->String.includes(`gap: ${cq(TableLayout.rowGap *. scale)}`))->toBe(true)
+    expect(style->String.includes(`gap: ${sixDigits(TableLayout.rowGap *. scale)}cqw`))->toBe(true)
   })
 
   test("is drawn in a box of the board's own shape, where it is held to none", () => {
@@ -78,7 +82,7 @@ describe("BoardPreview", () => {
     expect(
       draw(Game.freecell.piles)
       ->styleOf
-      ->String.includes(`aspect-ratio: 100 / ${Float.toString(100. *. h /. w)}`),
+      ->String.includes(`aspect-ratio: 100 / ${sixDigits(100. *. h /. w)}`),
     )->toBe(true)
   })
 
