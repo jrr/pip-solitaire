@@ -4,16 +4,14 @@
 # history was resting on a warm cache: the same commit that passed on a hit would
 # have pulled a different toolchain on a miss, and nothing said so.
 #
-# That is not hypothetical. On 2026-09-22 a cache miss took pnpm 11.27.0 → 11.27.1
-# and node 26.9.0 → 26.10.0, and `mise run browsertest` stopped exiting: all 190
-# tests passed, Playwright never printed its summary, and the job ran to the
-# 20-minute cap leaving `vite preview` and its esbuild child orphaned. The versions
-# below are the pair CI is known green on. Bump them deliberately, and watch
-# `browser-tests` when you do.
+# Bump them deliberately, and run `mise run browsertest` through to its exit when you
+# do: Playwright starts `vite preview` through pnpm and has to be able to stop it. A
+# pnpm that leaves the preview running (11.27.1 does) passes every test, then hangs
+# without printing a summary until the job times out.
 [tools]
 node = "26.9.0"
 # Installing via npm because the default mechanism is blocked on claude cloud sandboxes.
-"npm:pnpm" = "11.27.0"
+"npm:pnpm" = "12.31.0"
 
 # Tasks are the set of actions available to developers and agents at the repo
 # root: `mise tasks` lists them, `mise run <task>` runs one. The "why" for a
