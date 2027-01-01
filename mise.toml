@@ -9,7 +9,7 @@
 # pnpm that leaves the preview running (11.27.1 does) passes every test, then hangs
 # without printing a summary until the job times out.
 [tools]
-node = "26.9.0"
+node = "26.15.1"
 # Installing via npm because the default mechanism is blocked on claude cloud sandboxes.
 "npm:pnpm" = "12.31.0"
 
