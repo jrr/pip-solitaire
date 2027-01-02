@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { jsx, rescriptJsx } from "./vite.jsx.js";
 
 // Build-time version info, baked into the bundle via `define` below and shown
 // in the corner "about" badge. The git SHA lets a running PWA report exactly
@@ -65,17 +66,13 @@ const appNamePlugin = {
 //   - Icon `src`s are relative and resolve next to the manifest.
 export default defineConfig({
   base: "./",
-  // Two of the four places the same three esbuild settings have to be stated, and
-  // nothing checks that the four agree — docs/rendering.md § The three esbuild
-  // settings, in four places has the table and the failure. Change one, read that.
-  esbuild: {
-    include: [/\.res\.mjs$/, /\.[jt]sx?$/],
-    loader: "jsx",
-    jsx: "automatic",
-    jsxImportSource: "preact",
+  build: {
+    // Vite's default CSS minifier drops the `@layer` statement that declares the
+    // cascade's order (docs/css-layers.md) and leaves the order implied by the blocks.
+    cssMinify: "esbuild",
   },
-  // …and again for the dev server's dependency scanner, a separate esbuild
-  // instance that does *not* read the block above.
+  // The dev server's dependency scanner doesn't run the plugins below, so it is told
+  // about the JSX separately (docs/rendering.md § The JSX settings, in two places).
   optimizeDeps: {
     // Scan the app's entry and nothing else. Vite's default is every `index.html`
     // under the root, which sweeps up `screenshots/index.html` — the generated
@@ -83,12 +80,9 @@ export default defineConfig({
     // has run it) — and a scan that trips over it is skipped wholesale, taking
     // dependency pre-bundling with it.
     entries: ["index.html"],
-    esbuildOptions: {
-      // `".js"`, not `".mjs"`, is the load-bearing key here; `.mjs` is kept for the
-      // optimizer proper. Don't drop either (docs/rendering.md, same section).
-      loader: { ".js": "jsx", ".mjs": "jsx" },
-      jsx: "automatic",
-      jsxImportSource: "preact",
+    rolldownOptions: {
+      moduleTypes: { ".mjs": "jsx" },
+      transform: { jsx },
     },
   },
   // Expose the build version to the app as compile-time constants. Vite
@@ -100,6 +94,7 @@ export default defineConfig({
   },
   plugins: [
     appNamePlugin,
+    rescriptJsx,
     VitePWA({
       // On preview builds this replaces the whole PWA below with a self-
       // destroying worker (see `isPreview` above); everything else here is the

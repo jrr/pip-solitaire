@@ -29,8 +29,8 @@
     "opentype.js": "^2.0.2",
     "rescript": "^12.3.1",
     "subset-font": "^2.10.0",
-    "vite": "^7.3.8",
-    "vite-plugin-pwa": "^1.3.0",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "workbox-window": "^7.4.1"
   }
