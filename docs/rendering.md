@@ -5,8 +5,8 @@ The compiler doesn't lower the JSX it type-checks: it emits real JSX syntax into
 the `.res.mjs` output and leaves the lowering to whatever bundles that output.
 Preact then owns the diff.
 
-That one decision is the reason for `runtime/Html.res`, for the same three
-esbuild settings appearing in four places, and for `scripts/lib/load-jsx-module.mjs`.
+That one decision is the reason for `runtime/Html.res`, for the JSX settings in
+`vite.jsx.js`, and for `scripts/lib/load-jsx-module.mjs`.
 This page is the whole of it.
 
 ## The pipeline
@@ -17,7 +17,7 @@ TopBar.res
    │                   "jsx": { "version": 4, "module": "Html", "preserve": true }
    ▼
 TopBar.res.mjs       real JSX:  <svg className={"top-bar__icon"} viewBox={"0 0 24 24"}>…
-   │   esbuild       loader: jsx · jsx: automatic · jsxImportSource: preact
+   │   Oxc (Vite)    lang: jsx · runtime: automatic · importSource: preact
    ▼
 preact/jsx-runtime   Preact diffs, patches, owns the DOM
 ```
@@ -26,9 +26,9 @@ Each stage owns one thing, and the split is what the rest of this page turns on:
 
 - **ReScript** type-checks the JSX against the module named by `jsx.module` —
   `Html` — and then writes the JSX out unchanged. It never emits a call.
-- **esbuild** decides what the JSX actually *becomes*. Which is to say: the
-  `@module("preact/jsx-runtime")` paths in `Html.res` are read by the type
-  checker; `jsxImportSource` is what the browser runs. They have to name the same
+- **Oxc**, Vite's transformer, decides what the JSX actually *becomes*. Which is to
+  say: the `@module("preact/jsx-runtime")` paths in `Html.res` are read by the type
+  checker; `importSource` is what the browser runs. They have to name the same
   runtime, and nothing checks that they do.
 - **`Html.res`** owns the three things the app needs from the arrangement: the
   types the transform checks against, the props a DOM element accepts
@@ -39,30 +39,24 @@ Preserve mode was chosen over the generic transform because it puts a real,
 inspectable JSX tree in the output and lets Preact's own tooling see it. The bill
 comes due in the next two sections.
 
-## The three esbuild settings, in four places
+## The JSX settings, in two places
 
 `.res.mjs` is not a JSX file extension, so nothing infers any of this. Every tool
-that reads the compiled output has to be told the same three things — `loader:
-jsx` (with a filter that matches `.res.mjs`), `jsx: "automatic"`,
-`jsxImportSource: "preact"` — and each reaches esbuild by its own route:
+that reads the compiled output has to be told the same three things: the file holds
+JSX, lower it with the automatic runtime, import that runtime from `preact`. Each
+reaches its transformer by its own route:
 
 | where | which route | reached by |
 |---|---|---|
-| `vite.config.js` → `esbuild` | the build's transform | `mise run bundle`, `mise run preview` |
-| `vite.config.js` → `optimizeDeps.esbuildOptions` | the dev server's dependency scanner, a separate esbuild instance that does *not* read the block above | `mise run dev` |
-| `vitest.config.js` → `esbuild` | the unit-test transform | `mise run test` |
-| `scripts/lib/load-jsx-module.mjs` | a one-off `build()` for bare Node | `mise run icons` |
+| `vite.jsx.js` → `rescriptJsx` | a plugin in both `vite.config.js` and `vitest.config.js`, over Vite's `transformWithOxc` | `mise run bundle`, `mise run dev`, `mise run test` |
+| `vite.jsx.js` → `jsx` | `optimizeDeps.rolldownOptions` in `vite.config.js`: the dev server's dependency scanner, which does *not* run the plugin | `mise run dev` |
+| `scripts/lib/load-jsx-module.mjs` | a one-off esbuild `build()` for bare Node, in esbuild's own option names | `mise run icons` |
 
-**Nothing checks that the four agree**, and they didn't once: `bundle`, `test`
-and `browsertest` were all green while `vite` printed a screenful of *"The JSX
-syntax extension is not currently enabled"* on every start.
+**Nothing checks that `vite.jsx.js` and `load-jsx-module.mjs` agree**, or that the
+scanner is told at all. Two details make a scanner failure quieter than it sounds:
 
-Two details make that failure quieter than it sounds:
-
-- **The scanner keys its loader on `.js`, not `.mjs`.** Vite's dependency scanner
-  normalizes an `.mjs` extension to `js` *before* looking the loader up, so a
-  `.mjs` key there is never consulted. Both are listed; the `.js` one is the
-  load-bearing half.
+- **The scanner needs `moduleTypes` keyed on `.mjs`** as well as the `jsx` options.
+  The plugin covers neither for it.
 - **A dependency-scan failure is not fatal to Vite.** It logs, skips
   pre-bundling, and serves anyway — so the app comes up looking perfectly fine.
   And a warm `node_modules/.vite` skips the scan entirely, so the breakage is
@@ -197,8 +191,8 @@ props. It costs a second Preact package in the bundle graph (~3 KB gzip), becaus
 
 ## Before you change the build
 
-1. Changing one of the three esbuild settings means changing it in **all four**
-   places above — and `.js`, not `.mjs`, is the key the dep scanner reads.
+1. Changing a JSX setting means changing it in **both** places above: `vite.jsx.js`
+   and `load-jsx-module.mjs`.
 2. Run `mise run dev-smoke` after any build-config change. `mise run ci` will not
    catch a broken dev server; that task is the only thing that does.
 3. Adding an attribute means adding a field to `Html.elementProps`, with `@as` if
@@ -208,4 +202,4 @@ props. It costs a second Preact package in the bundle graph (~3 KB gzip), becaus
 5. Adding a Node script that imports compiled ReScript means going through
    `scripts/lib/load-jsx-module.mjs`.
 6. If the JSX runtime itself ever changes, the `@module` paths in `Html.res` and
-   `jsxImportSource` in the four configs have to move together.
+   the import source in both of those files have to move together.
